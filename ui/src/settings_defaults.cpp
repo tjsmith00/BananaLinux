@@ -137,6 +137,7 @@ namespace banana
 			{ "nds_companion", "off", ENUM, NDS_COMPANION, 0, 0, true },
 			{ "nds_challenge", "off", ENUM, ON_OFF, 0, 0, true },
 			{ "gba_challenge", "off", ENUM, ON_OFF, 0, 0, true },
+			{ "companion_app", "on", ENUM, ON_OFF, 0, 0, true },
 			{ "boxart_source", "libretro", ENUM, BOXART, 0, 0 },
 			{ "boxart_top", "auto", ENUM, BOXART_SCREEN, 0, 0, false, true },
 			{ "boxart_bottom", "auto", ENUM, BOXART_SCREEN, 0, 0, false, true },
