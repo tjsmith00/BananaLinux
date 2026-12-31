@@ -617,7 +617,7 @@ print("RESULT installed " + ver)
         # only pokedaisy/ installed, started by the system's run-pokedaisy (its PokeDaisy.sh needs PortMaster); its saves
         # and games in /data/apps/pokedaisy are never touched. The pinned URL points at a file here for the test.
         with open(root + "/etc/banana/version", "w") as f:
-            f.write("0.5.4.1\n")
+            f.write("0.7.0\n")
         os.makedirs(root + "/data/apps/pokedaisy/saves")
         with open(root + "/data/apps/pokedaisy/saves/game.sav", "w") as f:
             f.write("a save\n")
@@ -638,6 +638,12 @@ print("RESULT installed " + ver)
         with open(os.path.join(share, "catalog.json"), "w") as f:
             json.dump(cat, f)
         run("refresh")
+        # before 0.8.0 run-pokedaisy turns the bottom panel off, and PokeDaisy has a DS game's touch screen there
+        check(row("pokedaisy")[7:8] == ["needs-0.8.0"], "list: PokeDaisy needs 0.8.0 on 0.7.0: %s" % row("pokedaisy")[5:8])
+        o = run("install", "pokedaisy")
+        check("FAIL Needs BananaOS 0.8.0" in o, "BananaOS 0.7.0 refuses PokeDaisy: " + o.strip().splitlines()[-1])
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.8.0\n")
         check(row("pokedaisy")[7:8] == ["install"], "list: PokeDaisy to install: %s" % row("pokedaisy")[5:8])
         o = run("install", "pokedaisy")
         check("FAIL Needs a newer BananaOS" in o, "a system without run-pokedaisy refuses PokeDaisy: " + o.strip().splitlines()[-1])
@@ -654,19 +660,19 @@ print("RESULT installed " + ver)
         check("exec /usr/libexec/banana/run-pokedaisy '/data/store/apps/pokedaisy' \"$@\"" in text,
               "its Apps shelf entry runs run-pokedaisy with its folder")
         check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.6.2.2", "installed"], "list: PokeDaisy 1.6.2.2 installed: %s" % row("pokedaisy")[5:8])
-        # 1.7.0 at pokedaisy.com replaces 1.6.2.2; the saves and games in /data/apps/pokedaisy stay
-        pd["release"] = dict(rel, version="1.7.0")
+        # 1.7.3 at pokedaisy.com replaces 1.6.2.2; the saves and games in /data/apps/pokedaisy stay
+        pd["release"] = dict(rel, version="1.7.3")
         with open(os.path.join(share, "catalog.json"), "w") as f:
             json.dump(cat, f)
         run("refresh")
-        check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.7.0", "update"],
-              "list: PokeDaisy 1.7.0 offered: %s" % row("pokedaisy")[5:8])
+        check(row("pokedaisy")[5:8] == ["1.6.2.2", "1.7.3", "update"],
+              "list: PokeDaisy 1.7.3 offered: %s" % row("pokedaisy")[5:8])
         o = run("update", "pokedaisy")
-        check(o.strip().splitlines()[-1] == "DONE 1.7.0", "update PokeDaisy: " + o.strip().splitlines()[-1])
-        check(open(pdd + "/VERSION").read() == "1.7.0\n" and os.access(pdd + "/pokedaisy-linux", os.X_OK),
-              "PokeDaisy 1.7.0 in place")
-        check(row("pokedaisy")[5:8] == ["1.7.0", "1.7.0", "installed"],
-              "list: PokeDaisy 1.7.0 installed: %s" % row("pokedaisy")[5:8])
+        check(o.strip().splitlines()[-1] == "DONE 1.7.3", "update PokeDaisy: " + o.strip().splitlines()[-1])
+        check(open(pdd + "/VERSION").read() == "1.7.3\n" and os.access(pdd + "/pokedaisy-linux", os.X_OK),
+              "PokeDaisy 1.7.3 in place")
+        check(row("pokedaisy")[5:8] == ["1.7.3", "1.7.3", "installed"],
+              "list: PokeDaisy 1.7.3 installed: %s" % row("pokedaisy")[5:8])
         check(open(root + "/data/apps/pokedaisy/saves/game.sav").read() == "a save\n", "its saves kept by the update")
         o = run("remove", "pokedaisy")
         check(o.strip().endswith("DONE") and not os.path.exists(entry) and not os.path.exists(pdd), "remove PokeDaisy: entry and app gone")
@@ -1168,6 +1174,68 @@ print("RESULT installed " + ver)
               "remove BananaFileManager: " + o.strip().splitlines()[-1])
         env["RNDS_STORE_DEVICE"] = "rgds"
 
+        # Balatro Native (jesussaves-dev/balatro-bananaos): its tarball as released, one folder
+        # (balatrobanana/) whose app.json says root "." for its own folder. That "." is the folder the
+        # app.json sits in, not the unpack folder: re-rooting there loses bin/love-banana beside the
+        # folder and refuses a complete package ("Package incomplete"). The catalog here pins a URL
+        # release, so this case serves the same layout as a GitHub release instead.
+        def balatro_tar(v):
+            z = os.path.join(t, "dl", "v" + v, "balatro-banana-%s-bananaos-aarch64.tar.gz" % v)
+            os.makedirs(os.path.dirname(z), exist_ok=True)
+            with tarfile.open(z, "w:gz") as tf:
+                def add(name, data, mode=0o644):
+                    info = tarfile.TarInfo("balatrobanana/" + name)
+                    info.size = len(data)
+                    info.mode = mode
+                    tf.addfile(info, io.BytesIO(data.encode()))
+                add("app.json", json.dumps({"id": "balatrobanana", "root": ".", "check": "bin/love-banana",
+                            "version_file": "VERSION", "version_match": "([0-9][0-9.]*)",
+                            "executable": ["launch.sh", "bin/love-banana", "installer/balatro_setup.py"],
+                            "keep": ["balatro-banana.love", "game-source.sha256", "Balatro.exe"],
+                            "launch": "launch.sh", "system": "balatrobanana",
+                            "folder": "/storage/.config/rocknixds/apps/balatrobanana", "entry": "Balatro.sh"}))
+                add("VERSION", v + "\n")
+                add("images/balatrobanana-icon.png", "png\n")
+                add("bin/love-banana", "elf\n", 0o755)
+                add("launch.sh", "#!/bin/sh\necho balatro\n", 0o755)
+                add("installer/balatro_setup.py", "#!/usr/bin/env python3\n", 0o755)
+            return asset(z)
+
+        release("jesussaves-dev/balatro-bananaos", "v1.0.0", [balatro_tar("1.0.0")])
+        cat = json.load(open(os.path.join(share, "catalog.json")))
+        for a in cat["apps"]:
+            if a["id"] == "balatrobanana":
+                a["release"] = {"github": "jesussaves-dev/balatro-bananaos", "tag_prefix": "v",
+                                "asset": "balatro-banana-{version}-bananaos-aarch64.tar.gz"}
+        with open(os.path.join(share, "catalog.json"), "w") as f:
+            json.dump(cat, f)
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.7.0\n")
+        env["RNDS_STORE_DEVICE"] = "rgds-plus"
+        run("refresh")
+        o = run("install", "balatrobanana")
+        check(o.strip().splitlines()[-1] == "DONE 1.0.0",
+              "install Balatro Native (its app.json root '.'): " + o.strip().splitlines()[-1])
+        ba = root + "/data/store/apps/balatrobanana"
+        check(os.access(ba + "/bin/love-banana", os.X_OK) and os.access(ba + "/launch.sh", os.X_OK),
+              "Balatro Native in /data/store/apps/balatrobanana, its program and launcher runnable")
+        entry = root + "/data/store/tiles/Balatro.sh"
+        text = open(entry).read() if os.path.exists(entry) else ""
+        check("exec '%s/launch.sh'" % ba in text, "the Apps shelf's Balatro.sh starts its launch.sh")
+        check("<image>./images/balatrobanana-icon.png</image>" in open(root + "/data/store/tiles/gamelist.xml").read(),
+              "its line in the shelf's list has its picture")
+        check(row("balatrobanana")[5:8] == ["1.0.0", "1.0.0", "installed"], "list: Balatro Native 1.0.0 installed")
+        with open(ba + "/Balatro.exe", "w") as f:
+            f.write("the user's purchased game\n")
+        o = run("install", "balatrobanana")
+        check(o.strip().splitlines()[-1] == "DONE 1.0.0"
+              and open(ba + "/Balatro.exe").read() == "the user's purchased game\n",
+              "reinstall Balatro Native: its Balatro.exe kept")
+        o = run("remove", "balatrobanana")
+        check(o.strip().endswith("DONE") and not os.path.exists(entry)
+              and not os.path.exists(ba + "/bin/love-banana")
+              and open(ba + "/Balatro.exe").read() == "the user's purchased game\n",
+              "remove Balatro Native: tile and program gone, its Balatro.exe kept")
         # the Store's own tile and the Apps shelf are never taken off the menu, whatever a catalog says
         cat = json.load(open(os.path.join(share, "catalog.json")))
         cat["apps"].append({"id": "shelf", "name": "Apps", "builtin": {"system": "storeapps"}})
@@ -1176,6 +1244,47 @@ print("RESULT installed " + ver)
         run("refresh")
         run("remove", "shelf")
         check("storeapps" not in open(hidden).read().lower(), "a builtin entry for the Apps shelf can't hide it")
+        # BananaOS Companion (tjsmith00/bananaos-companion): a zip with no folder of its own (root "."), and the first app
+        # that is a companion (docs/COMPANION-APPS.md): banana-ui looks for its companion.conf in the app's folder. Its
+        # switches (switch.conf) are kept over an update; a remove takes them (remove.sh), so an install starts on
+        def companion_zip(v):
+            z = os.path.join(t, "dl", "v" + v, "bananaos-companion-%s.zip" % v)
+            os.makedirs(os.path.dirname(z), exist_ok=True)
+            with zipfile.ZipFile(z, "w") as zf:
+                zf.writestr("VERSION", v + "\n")
+                zf.writestr("companion", "elf %s\n" % v)
+                zf.writestr("companion.conf", "api = 1\nsystems = gba nds\nrun = companion\n")
+                zf.writestr("launch.sh", "#!/bin/sh\nexec \"$(dirname \"$0\")/companion\" --home\n")
+                zf.writestr("remove.sh", "#!/bin/sh\nrm -f \"$(dirname \"$0\")/switch.conf\"\n")
+                zf.write(os.path.join(HERE, "apps/bananaos-companion/icon.png"), "images/icon.png")
+            return asset(z)
+
+        release("tjsmith00/bananaos-companion", "v0.2.1", [companion_zip("0.2.1")])
+        run("refresh")
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.8.1\n")
+        o = run("install", "bananaos-companion")
+        check("Needs BananaOS 0.8.2" in o, "a BananaOS without companion apps refuses BananaOS Companion: " + o.strip().splitlines()[-1])
+        with open(root + "/etc/banana/version", "w") as f:
+            f.write("0.8.2\n")
+        o = run("install", "bananaos-companion")
+        check(o.strip().splitlines()[-1] == "DONE 0.2.1", "install BananaOS Companion: " + o.strip().splitlines()[-1])
+        co = root + "/data/store/apps/bananaos-companion"
+        check(os.path.isfile(co + "/companion.conf") and os.access(co + "/companion", os.X_OK) and os.access(co + "/launch.sh", os.X_OK),
+              "its companion.conf where banana-ui looks, its program runnable")
+        entry = root + "/data/store/tiles/BananaOS Companion.sh"
+        check(os.path.exists(entry) and "bananaos-companion/launch.sh" in open(entry).read(), "its tile opens its own screen")
+        with open(co + "/switch.conf", "w") as f:
+            f.write("games = off\n")
+        release("tjsmith00/bananaos-companion", "v0.2.2", [companion_zip("0.2.2")])
+        run("refresh")
+        o = run("update", "bananaos-companion")
+        check(o.strip().splitlines()[-1] == "DONE 0.2.2" and open(co + "/companion").read() == "elf 0.2.2\n"
+              and os.path.isfile(co + "/switch.conf"), "update BananaOS Companion, its switches kept: " + o.strip().splitlines()[-1])
+        o = run("remove", "bananaos-companion")
+        check(o.strip().endswith("DONE") and not os.path.exists(entry) and not os.path.exists(co + "/companion.conf")
+              and not os.path.exists(co + "/switch.conf"), "remove BananaOS Companion: its tile, program and switches gone")
+
         # no network at all: OFFLINE, and what it knew is kept
         env["RNDS_STORE_API"] = "file://" + t + "/nowhere/{repo}.json"
         o = run("refresh")

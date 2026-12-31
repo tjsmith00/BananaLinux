@@ -8,9 +8,9 @@ CXXFLAGS ?= -O2
 override CXXFLAGS += -std=c++17 -Wall -Wno-unused-function
 override LDLIBS += -lpthread
 
-SRC = src/main.cpp src/recorder.cpp src/lang.cpp src/soft.cpp src/kms.cpp src/colors.cpp src/input.cpp src/library.cpp src/sound.cpp src/splash.cpp src/arrival.cpp src/settings.cpp src/glass.cpp src/parental.cpp src/settings_parental.cpp src/speaker_eq.cpp src/settings_pal.cpp src/settings_defaults.cpp src/wifi.cpp src/bluetooth.cpp src/zip.cpp src/zipdir.cpp src/carts.cpp src/cart3d.cpp src/theme.cpp src/pokemon.cpp src/pokemap.cpp src/gamecomp.cpp src/vkbd.cpp src/json.cpp src/expr.cpp src/layout.cpp src/fileops.cpp src/settings_files.cpp src/settings_text.cpp src/textfile.cpp src/complink.cpp src/bcomp.c rnds/RndsRaster.cpp rnds/RndsUI.cpp src/settings_gamepanel.cpp src/gamesync.cpp
-# (the DS Pokémon companion: the overlay BananaDS shows, its pages, the ROM reader, the guide data)
-SRC += src/bovl.c src/nds/overlay.cpp src/nds/pages.cpp src/nds/model.cpp src/nds/nitro.cpp src/nds/rom.cpp src/nds/townmap.cpp src/nds/guide.cpp src/nds/ram.cpp src/nds/logic.cpp src/nds/session.cpp src/nds/romfile.cpp src/gba/gen3live.cpp src/gba/host.cpp src/gba/panel.cpp src/gba/gen3rom.cpp src/gba/hacks.cpp src/gba/gen3map.cpp src/gba/expansion.cpp
+SRC = src/main.cpp src/recorder.cpp src/lang.cpp src/soft.cpp src/kms.cpp src/colors.cpp src/input.cpp src/library.cpp src/sound.cpp src/splash.cpp src/arrival.cpp src/settings.cpp src/glass.cpp src/parental.cpp src/settings_parental.cpp src/speaker_eq.cpp src/settings_pal.cpp src/settings_defaults.cpp src/wifi.cpp src/bluetooth.cpp src/zip.cpp src/zipdir.cpp src/carts.cpp src/cart3d.cpp src/theme.cpp src/vkbd.cpp src/json.cpp src/expr.cpp src/layout.cpp src/fileops.cpp src/settings_files.cpp src/settings_text.cpp src/textfile.cpp src/complink.cpp src/bcomp.c rnds/RndsRaster.cpp rnds/RndsUI.cpp src/settings_gamepanel.cpp src/gamesync.cpp
+# (companion apps: a companion that is a program of its own, docs/COMPANION-APPS.md, and its icon on the game panel)
+SRC += src/compapp.cpp src/compicon.cpp src/bovl.c
 # (Bshare's pages: its helper, banana-bshare, does the network)
 SRC += src/settings_bshare.cpp
 # (Home server's pairing pages, and the QR code library they draw RomM's approval page with)
@@ -120,14 +120,6 @@ libasound_module_pcm_banana_eq.so: src/eq/pcm_banana_eq.c src/eq/eq.h
 
 host:
 	$(MAKE) ALSA=0 banana-ui
-
-# the Pokémon companion's decoder on data made from the documented layouts (tests/run.sh runs it)
-tests/pokemon-test: tests/pokemon-test.cpp $(addprefix $(OBJ_DIR)/,src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o) src/pokemon.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/pokemon-test.cpp $(addprefix $(OBJ_DIR)/,src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o) -lz -lpthread
-
-# the game companion's engine (tests/run.sh runs it)
-tests/gamecomp-test: tests/gamecomp-test.cpp $(addprefix $(OBJ_DIR)/,src/gamecomp.o src/json.o src/expr.o src/zip.o src/zipdir.o src/lang.o) src/gamecomp.h src/lang.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/gamecomp-test.cpp $(addprefix $(OBJ_DIR)/,src/gamecomp.o src/json.o src/expr.o src/zip.o src/zipdir.o src/lang.o) -lz -lpthread
 
 # the translations' number placeholders (tests/run.sh runs it)
 tests/lang-raw-test: tests/lang-raw-test.cpp $(OBJ_DIR)/src/lang.o src/lang.h
@@ -257,87 +249,24 @@ install:
 
 clean:
 	rm -rf obj rc-obj
-	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/guide-test tests/textfile-test tests/json-test
-	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/pokemon-test tests/gamecomp-test tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/nds-pages-test tests/nds-rom-test tests/nds-rom-dump tests/nds-ram-test tests/nds-logic-test tests/nds-romfile-test tests/nds-townmap-test tests/gba-live-test tests/gba-pages-test tests/gba-rom-test tests/gba-items-gen tests/soft-base-test tests/gba-exp-test tests/gba-expitems-gen tests/gba-hidden-items tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test
+	rm -f tests/kms-retry-test tests/sd2-race-test tests/arcade-tile-test tests/pico8-art-test tests/portmaster-art-test tests/sound-reload-test tests/paths-test tests/vault-test tests/gamesync-test tests/textfile-test tests/json-test
+	rm -f banana-ui banana-leaseshim.so libasound_module_pcm_banana_eq.so banana-scrape banana-sync banana-bshare banana-fetch tests/input-test tests/wav-test tests/eq-test tests/lang-raw-test tests/lang-test tests/complink-test tests/soft-base-test tests/ach-test tests/boxart-pick-test tests/gbarun-test tests/settings-test tests/playtime-test tests/away-test tests/compapp-test
 	rm -f tests/pbp-test
 	rm -f tests/colors-test
 
 .PHONY: host install clean
 
-# the companion's shared-memory link (tests/run.sh runs it)
-tests/complink-test: tests/complink-test.cpp $(OBJ_DIR)/src/complink.o $(OBJ_DIR)/src/bcomp.o src/complink.h src/bcomp.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/complink-test.cpp $(OBJ_DIR)/src/complink.o $(OBJ_DIR)/src/bcomp.o
+# companion apps (src/compapp.*), the app itself played by the test (tests/run.sh runs it)
+COMPAPP_SRC = src/compapp.cpp src/soft.cpp
+tests/compapp-test: tests/compapp-test.cpp $(COMPAPP_SRC) src/compapp.h src/soft.h src/bcomp.c src/bcomp.h src/bovl.c src/bovl.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/compapp-test.cpp $(COMPAPP_SRC) -x c++ src/bcomp.c src/bovl.c -lpthread
 
-# the DS Pokémon companion's ROM reader: its containers and decoders on data made from the documented layouts, and on
-# the player's own ROMs when given a folder of them (tests/run.sh runs the first part)
-NDS_ROM_SRC = src/nds/nitro.cpp src/nds/rom.cpp src/nds/townmap.cpp src/nds/model.cpp
-NDS_ROM_OBJ = $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(NDS_ROM_SRC))
-tests/nds-rom-test: tests/nds-rom-test.cpp $(NDS_ROM_OBJ) $(wildcard src/nds/*.h)
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/nds-rom-test.cpp $(NDS_ROM_OBJ) -lpthread
-# (what the reader makes of a ROM, printed: for looking at by eye; never commit its output, it is the game's data)
-tests/nds-rom-dump: tests/nds-rom-dump.cpp $(NDS_ROM_OBJ) $(wildcard src/nds/*.h)
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/nds-rom-dump.cpp $(NDS_ROM_OBJ) -lpthread
-# the DS Pokémon companion's ROM file: a game's header from inside a .zip, the wait for run-bananads' unpacked copy
-# the DS companion's region maps (tests/run.sh runs it; give it the ROMs folder, or NDS_ROMS, for the games' own maps)
-tests/nds-townmap-test: tests/nds-townmap-test.cpp $(NDS_ROM_OBJ) $(wildcard src/nds/*.h)
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/nds-townmap-test.cpp $(NDS_ROM_OBJ) -lpthread
-
-tests/nds-romfile-test: tests/nds-romfile-test.cpp $(addprefix $(OBJ_DIR)/,src/nds/romfile.o src/zip.o src/zipdir.o) src/nds/romfile.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/nds-romfile-test.cpp $(addprefix $(OBJ_DIR)/,src/nds/romfile.o src/zip.o src/zipdir.o) -lz -lpthread
-# the DS Pokémon companion's guide loader (tests/run.sh runs it)
-# the GBA Pokémon games' ROM data for the DS companion (src/gba/gen3rom.*): tests/gba-rom-test [roms dir [png dir]]
-# (or GBA_ROMS=<dir>: the player's own ROMs; without them the header checks only). tests/gba-items-gen remakes
-# src/gba/gen3items.inc from an Emerald, a FireRed and a HeartGold ROM
-GBA_ROM_SRC = src/gba/gen3rom.cpp src/gba/gen3live.cpp src/gba/hacks.cpp src/gba/expansion.cpp src/gba/gen3map.cpp src/pokemon.cpp src/pokemap.cpp src/zip.cpp src/zipdir.cpp src/nds/nitro.cpp src/nds/model.cpp src/nds/guide.cpp src/json.cpp
-GBA_ROM_OBJ = $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(GBA_ROM_SRC))
-tests/gba-rom-test: tests/gba-rom-test.cpp $(GBA_ROM_OBJ) src/gba/gen3rom.h src/gba/gen3live.h src/gba/hacks.h src/gba/gen3items.inc src/gba/gen4names.inc src/pokemon.h src/nds/model.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/gba-rom-test.cpp $(GBA_ROM_OBJ) -lz -lpthread
-
-# the hidden items of a GBA Pokémon ROM, for its guide's secrets: tests/gba-hidden-items <rom.gba>
-tests/gba-hidden-items: tests/gba-hidden-items.cpp $(addprefix $(OBJ_DIR)/,src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o) src/pokemon.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/gba-hidden-items.cpp $(addprefix $(OBJ_DIR)/,src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o) -lz -lpthread
-
-tests/gba-items-gen: tests/gba-items-gen.cpp $(NDS_ROM_OBJ) $(addprefix $(OBJ_DIR)/,src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o)
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/gba-items-gen.cpp $(NDS_ROM_OBJ) $(addprefix $(OBJ_DIR)/,src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o) -lz -lpthread
-
-# the pokeemerald-expansion ROM hacks (src/gba/expansion.*): tests/gba-exp-test [hacks dir] (skips the ROMs it doesn't
-# find); tests/gba-expitems-gen remakes src/gba/expitems.inc from an Emerald ROM
-tests/gba-exp-test: tests/gba-exp-test.cpp $(GBA_ROM_OBJ) src/gba/expansion.h src/gba/expitems.inc src/pokemon.h src/nds/model.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/gba-exp-test.cpp $(GBA_ROM_OBJ) -lz -lpthread
-tests/gba-expitems-gen: tests/gba-expitems-gen.cpp $(GBA_ROM_OBJ)
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/gba-expitems-gen.cpp $(GBA_ROM_OBJ) -lz -lpthread
-
-tests/guide-test: tests/guide-test.cpp $(OBJ_DIR)/src/nds/guide.o $(OBJ_DIR)/src/json.o src/nds/guide.h src/nds/model.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/guide-test.cpp $(OBJ_DIR)/src/nds/guide.o $(OBJ_DIR)/src/json.o
-# the DS Pokémon companion's pages on made-up games: every page as a PNG at both sizes, and the touches (tests/run.sh runs it)
-# the DS companion's pages on the five GBA games' ROMs (a look: tests/out/gba-pages; not in run.sh - needs the ROMs)
-GBA_PAGES_SRC = src/gba/gen3rom.cpp src/gba/hacks.cpp src/gba/expansion.cpp src/gba/gen3map.cpp src/nds/nitro.cpp src/gba/gen3live.cpp src/pokemon.cpp src/pokemap.cpp src/zip.cpp src/zipdir.cpp src/nds/pages.cpp src/nds/model.cpp src/nds/logic.cpp src/nds/guide.cpp src/json.cpp src/settings_pal.cpp src/soft.cpp src/lang.cpp src/theme.cpp src/glass.cpp rnds/RndsRaster.cpp rnds/RndsUI.cpp
-GBA_PAGES_OBJ = $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(GBA_PAGES_SRC))
-tests/gba-pages-test: tests/gba-pages-test.cpp $(GBA_PAGES_OBJ) src/nds/pages.h src/nds/model.h src/gba/gen3rom.h src/gba/gen3live.h
-	$(CXX) $(CXXFLAGS) -Isrc $(shell $(PKG_CONFIG) --cflags freetype2) -o $@ tests/gba-pages-test.cpp $(GBA_PAGES_OBJ) $(shell $(PKG_CONFIG) --libs freetype2 zlib) -lpthread
-
-NDS_PAGES_SRC = src/nds/pages.cpp src/nds/logic.cpp src/nds/model.cpp src/settings_pal.cpp src/soft.cpp src/lang.cpp src/theme.cpp src/glass.cpp rnds/RndsRaster.cpp rnds/RndsUI.cpp
-NDS_PAGES_OBJ = $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(NDS_PAGES_SRC))
-tests/nds-pages-test: tests/nds-pages-test.cpp $(NDS_PAGES_OBJ) tests/nds-fixture.h src/nds/pages.h src/nds/model.h
-	$(CXX) $(CXXFLAGS) -Isrc $(shell $(PKG_CONFIG) --cflags freetype2) -o $@ tests/nds-pages-test.cpp $(NDS_PAGES_OBJ) $(shell $(PKG_CONFIG) --libs freetype2 zlib) -lpthread
-
-# the DS Pokémon companion's RAM reader on synthetic RAM (tests/run.sh runs it; give it ~/nds-companion/ram-kit/out
-# to check the snapshots recorded on the handhelds too)
-NDS_RAM_SRC = src/nds/ram.cpp src/nds/model.cpp src/nds/nitro.cpp
-NDS_RAM_OBJ = $(patsubst %.cpp,$(OBJ_DIR)/%.o,$(NDS_RAM_SRC))
-tests/nds-ram-test: tests/nds-ram-test.cpp $(NDS_RAM_OBJ) $(wildcard src/nds/*.h)
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/nds-ram-test.cpp $(NDS_RAM_OBJ)
-
-# the GBA games' state as the DS companion's (tests/run.sh runs it)
-tests/gba-live-test: tests/gba-live-test.cpp $(addprefix $(OBJ_DIR)/,src/gba/gen3live.o src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o) src/gba/gen3live.h src/pokemon.h src/nds/model.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/gba-live-test.cpp $(addprefix $(OBJ_DIR)/,src/gba/gen3live.o src/pokemon.o src/pokemap.o src/zip.o src/zipdir.o) -lz -lpthread
+# the companion export's file (tests/run.sh runs it)
+tests/complink-test: tests/complink-test.cpp src/complink.cpp src/complink.h src/bcomp.c src/bcomp.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/complink-test.cpp src/complink.cpp -x c++ src/bcomp.c
 
 # the software backend's background copy after invalidate (tests/run.sh runs it)
-tests/soft-base-test: tests/soft-base-test.cpp $(OBJ_DIR)/src/soft.o src/soft.h
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/soft-base-test.cpp $(OBJ_DIR)/src/soft.o -lpthread
-
-# the DS Pokémon companion's advice (damage, catching, team score, guide progress; tests/run.sh runs it)
-tests/nds-logic-test: tests/nds-logic-test.cpp $(OBJ_DIR)/src/nds/logic.o $(OBJ_DIR)/src/nds/session.o $(NDS_RAM_OBJ) $(wildcard src/nds/*.h)
-	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/nds-logic-test.cpp $(OBJ_DIR)/src/nds/logic.o $(OBJ_DIR)/src/nds/session.o $(NDS_RAM_OBJ)
+tests/soft-base-test: tests/soft-base-test.cpp src/soft.cpp src/soft.h
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ tests/soft-base-test.cpp src/soft.cpp -lpthread
 
 -include $(patsubst %.o,%.d,$(UI_OBJ) $(SYNC_OBJ) $(OBJ_DIR)/src/scrape.o $(OBJ_DIR)/src/bshare.o $(OBJ_DIR)/src/sound-a0.o $(OBJ_DIR)/src/sound-a1.o $(FETCH_OBJ))
