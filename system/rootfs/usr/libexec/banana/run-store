@@ -9,4 +9,6 @@ mkdir -p $S/data $S/apps $S/tiles
 cd $S
 export DK_DATA=$S/data DK_TOP=${BANANA_TOP:-DSI-2} DK_TOUCH_BOTTOM=${BANANA_TOUCH:-fe5e0000.i2c}
 export RNDS_STORE_CLI=/usr/share/banana/apps/store/rocknixds-store RNDS_STORE_DATA=$S/data RNDS_STORE_PLATFORM=banana
+# (test build: the companion branch's catalogue, since BananaOS's own doesn't list BananaOS Companion yet)
+export RNDS_STORE_MAIN_CATALOG=https://raw.githubusercontent.com/tjsmith00/BananaLinux/remove-builtin-companions/store/catalog.json
 exec /usr/bin/rocknixds-store-ui --backend kms
